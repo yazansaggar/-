@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>مقدمة في الأمن السيبراني | إعداد الطالب يزن السقار</title>
+  <meta name="description" content="منصة مقدمة في الأمن السيبراني - إعداد الطالب يزن السقار. دروس تفاعلية، أدوات تشفير، مساعد ذكي، واختبارات معتمدة." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root{
+      --u: min(calc(100vw / 1280), calc(100dvh / 760));
+      --ink: #ffffff;
+      --ink-muted: #ededed;
+      --panel: #181818;
+      --white-btn: #fdfdfd;
+      --btn-ink: #050505;
+      --glass-fill: rgba(0,0,0,.78);
+      --glass-line: rgba(255,255,255,.09);
+      --dx: 8.5;
+      --dy: 13.1;
+      --e-reveal: cubic-bezier(.16, 1, .3, 1);
+      --e-soft: cubic-bezier(.25, .8, .3, 1);
+    }
+    @supports not (height: 100dvh){
+      :root{ --u: min(calc(100vw / 1280), calc(100vh / 760)); }
+    }
+    *{box-sizing:border-box}
+    html,body{min-height:100%;margin:0;padding:0;background:#000;color:var(--ink);font-family:'Cairo','Plus Jakarta Sans',sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:geometricPrecision;}
+    html.lenis, html.lenis body { height: auto; }
+    .lenis.lenis-smooth { scroll-behavior: auto !important; }
+    .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+    .lenis.lenis-stopped { overflow: hidden; }
+    
+    .bg{
+      position:absolute;left:50%;top:50%;
+      transform:translate(-50%,-50%);
+      width:max(100vw, calc(100dvh * 1.6));
+      height:max(62.5vw, 100dvh);
+      background-color:#000;
+      pointer-events:none;
+      z-index:0;
+    }
+    @supports not (height: 100dvh){
+      .bg{width:max(100vw, calc(100vh * 1.6));height:max(62.5vw, 100vh)}
+    }
+    .bg-video{
+      position:absolute;inset:0;
+      width:100%;height:100%;
+      object-fit:cover;
+      object-position:51% 8%;
+      display:block;
+      background-color:#000;
+      pointer-events:none;
+      opacity:0;
+      transition:opacity .9s linear;
+    }
+    .bg-video.is-active{opacity:1}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

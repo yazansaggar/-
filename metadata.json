@@ -1,0 +1,6 @@
+{
+  "name": "مقدمة في الأمن السيبراني",
+  "description": "منصة أكاديمية احترافية لمادة مقدمة في الأمن السيبراني إعداد الطالب يزن السقار",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

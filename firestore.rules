@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'yazansaggar135@gmail.com')
+      );
+    }
+
+    // =========================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'completedLessons', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'completedLessons', 'lastScore', 'lastDifficulty', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role is string
+        && (data.role == 'student' || data.role == 'admin')
+        && data.completedLessons is list
+        && data.completedLessons.size() <= 5
+        && (data.completedLessons.size() == 0 || (data.completedLessons[0] is int && data.completedLessons[0] >= 1 && data.completedLessons[0] <= 5))
+        && (!('lastScore' in data) || (data.lastScore is int && data.lastScore >= 0 && data.lastScore <= 100))
+        && (!('lastDifficulty' in data) || (data.lastDifficulty is string && data.lastDifficulty in ['easy', 'medium', 'hard']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamResult(data) {
+      return data.keys().hasAll(['userId', 'difficulty', 'score', 'total', 'percentage', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'difficulty', 'score', 'total', 'percentage', 'masteryLevel', 'createdAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.difficulty is string
+        && data.difficulty in ['easy', 'medium', 'hard']
+        && data.score is int && data.score >= 0 && data.score <= 100
+        && data.total is int && data.total >= 1 && data.total <= 100
+        && data.percentage is int && data.percentage >= 0 && data.percentage <= 100
+        && (!('masteryLevel' in data) || (data.masteryLevel is string && data.masteryLevel.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLessonVideo(data) {
+      return data.keys().hasAll(['lessonId', 'videoUrl', 'isPublic', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['lessonId', 'videoUrl', 'title', 'isPublic', 'updatedBy', 'updatedAt'])
+        && data.lessonId is int
+        && data.lessonId >= 1 && data.lessonId <= 5
+        && data.videoUrl is string
+        && data.videoUrl.size() <= 600
+        && (!('title' in data) || (data.title is string && data.title.size() <= 160))
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid
+        && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['bgImageUrl', 'isPublic', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['bgImageUrl', 'isPublic', 'updatedBy', 'updatedAt'])
+        && data.bgImageUrl is string
+        && data.bgImageUrl.size() <= 600
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.updatedBy is string
+        && data.updatedBy == request.auth.uid
+        && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitorLog(data) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'device', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'device', 'createdAt'])
+        && data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 254
+        && data.device is string
+        && data.device.size() >= 1 && data.device.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Rules
+    // =========================================================
+
+    // Startup connectivity probe document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Admin allowlist registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // User Profiles & Progress
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'student' || isAdmin());
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'completedLessons', 'lastScore', 'lastDifficulty', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // Student Exam Results (Immutable once created)
+    match /examResults/{resultId} {
+      allow get: if isValidId(resultId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(resultId)
+        && isValidExamResult(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Educational Video URLs per Lesson (Admin-managed, readable by learners)
+    match /lessonVideos/{lessonDocId} {
+      allow get: if isValidId(lessonDocId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(lessonDocId)
+        && isValidLessonVideo(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(lessonDocId)
+        && isValidLessonVideo(incoming())
+        && incoming().lessonId == existing().lessonId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['videoUrl', 'title', 'isPublic', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(lessonDocId);
+    }
+
+    // Global Site Appearance Settings (Admin-managed)
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (existing().isPublic == true || isAdmin());
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && settingId == 'global'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && settingId == 'global'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bgImageUrl', 'isPublic', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Authenticated Visitor Logs (Admin view only)
+    match /visitorLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidVisitorLog(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}
